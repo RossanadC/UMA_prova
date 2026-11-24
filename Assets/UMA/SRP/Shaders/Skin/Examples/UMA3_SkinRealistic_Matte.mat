@@ -55,7 +55,7 @@ Material:
     - _Detail_Normal_Scale: 0.235
     - _DiffuseNormalStrength: 0.35
     - _DiffusionWrap: 0.12
-    - _OilLobeWeight: 0.1
+    - _OilLobeWeight: 0
     - _OilSmoothness: 0.72
     - _SSSBlend: 0.537
     - _ScatterRadiusMM: 2.5
@@ -69,7 +69,7 @@ Material:
     - _Ambient_Occlusion_Remap: {r: 0, g: 1, b: 0, a: 0}
     - _Base_Color: {r: 1, g: 1, b: 1, a: 1}
     - _Detail_Tiling: {r: 24, g: 24, b: 0, a: 0}
-    - _Smoothness_Remap: {r: 0.12, g: 0.48, b: 0, a: 0}
+    - _Smoothness_Remap: {r: 0.12, g: 0.3, b: 0, a: 0}
     - _SubsurfaceColor: {r: 0.9308176, g: 0.37530643, b: 0.31319958, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
