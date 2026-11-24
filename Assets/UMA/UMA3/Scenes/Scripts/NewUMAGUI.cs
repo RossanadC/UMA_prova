@@ -22,6 +22,7 @@ namespace UMA
         [Header("UMA")]
         public DynamicCharacterAvatar avatar;
         public bool showConsole = false;
+        public bool animatePreviewCamera = true;
 
         [Header("GUI Prefabs")]
         public GameObject ColorSelector;
@@ -242,7 +243,7 @@ namespace UMA
 
         private void StartLerp(Transform pos, string bone, float offset)
         {
-            if (mainCameraTransform == null) return;
+            if (!animatePreviewCamera || mainCameraTransform == null) return;
             LerpStart = mainCameraTransform.position;
             lerpTo = GetLerpPosition(pos, bone, offset);
             lerping = true;

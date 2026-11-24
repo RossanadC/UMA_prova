@@ -5,9 +5,21 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Scenes/UMA_AvatarPersonalizzabile_XR.unity
+    guid: 9bd85a9ad1caa96418e9345ee55d9269
+  - enabled: 1
+    path: Assets/Scenes/UMA_AvatarPersonalizzabile.unity
+    guid: 2f306d2447f60ab449a04db144a4c22c
+  - enabled: 1
+    path: Assets/Scenes/OfflineScene.unity
+    guid: 7d36fcb3752d0e3439c68bb144d35813
+  - enabled: 1
+    path: Assets/Scenes/FamiliarizzazioneVR.unity
+    guid: a2224258b9550cc418857905400340da
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 84cd7a8969bf07f4b83470e786d8a8cd, type: 2}
