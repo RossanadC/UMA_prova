@@ -37,11 +37,21 @@ public class FaceTrackingDiagnostic : MonoBehaviour
             OVRFaceExpressions.FaceExpression.LipCornerPullerR
         ];
 
+        float eyeClosedLeft = face[
+    OVRFaceExpressions.FaceExpression.EyesClosedL
+];
+
+        float eyeClosedRight = face[
+            OVRFaceExpressions.FaceExpression.EyesClosedR
+        ];
+
         Debug.Log(
-            $"[FACE VALUES] Jaw={jaw:F3} " +
-            $"SmileL={smileLeft:F3} " +
-            $"SmileR={smileRight:F3}"
-        );
+      $"[FACE VALUES] Jaw={jaw:F3} " +
+      $"SmileL={smileLeft:F3} " +
+      $"SmileR={smileRight:F3} " +
+      $"EyeClosedL={eyeClosedLeft:F3} " +
+      $"EyeClosedR={eyeClosedRight:F3}"
+  );
 
     }
 }
