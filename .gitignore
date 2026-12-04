@@ -136,3 +136,19 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Meta XR Movement SDK - imported samples
+/Assets/Samples/
+/Assets/Samples.meta
+
+# Unity scene backups
+/Assets/Scenes/FamiliarizzazioneVR _Backup.unity
+/Assets/Scenes/FamiliarizzazioneVR _Backup.unity.meta
+
+# Local backup assets
+/Assets/cose_da_tenere_per_backup/
+/Assets/cose_da_tenere_per_backup.meta
+
+# Local comparison and reference files
+/confronto_scena.txt
+/original-scene-reference.unity.txt
