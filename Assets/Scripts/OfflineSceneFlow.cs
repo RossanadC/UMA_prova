@@ -81,6 +81,10 @@ public sealed class OfflineSceneFlow : MonoBehaviour
     [SerializeField] private GameObject customizationCanvas;
     [SerializeField] private OVRCameraRig waitingRigPrefab;
     [SerializeField] private string familiarizationScene = "FamiliarizzazioneVR";
+    [SerializeField] private GameObject selfAvatarSelectionCanvas;
+    [SerializeField] private Button maleButton;
+    [SerializeField] private Button femaleButton;
+    [SerializeField] private Button confirmButton;
 
     private OVRCameraRig waitingRig;
     private XRManagerSettings xrManager;
@@ -93,71 +97,190 @@ public sealed class OfflineSceneFlow : MonoBehaviour
     private bool desktopCameraWasEnabled;
     private StereoTargetEyeMask desktopStereoTarget;
     private string status;
+    private bool partnerSaved;
 
     private void Start()
     {
         Application.runInBackground = true;
+
+        selfAvatarSelectionCanvas.SetActive(false);
+        confirmButton.interactable = false;
     }
 
-    // Connect the desktop confirmation button to this method.
-    public void SaveAndPrepareVR()
+
+    public void SavePartnerAndContinue()
     {
-        if (transitionRunning)
+        if (previewAvatar == null ||
+            previewAvatar.umaData == null)
         {
-            return;
-        }
-
-        if (previewAvatar == null || desktopCamera == null ||
-            customizationCanvas == null || waitingRigPrefab == null)
-        {
-            ReportError("Completa i quattro riferimenti in Offline Scene Flow.");
-            return;
-        }
-
-        if (customizationCanvas == gameObject ||
-            transform.IsChildOf(customizationCanvas.transform))
-        {
-            ReportError("Metti Offline Scene Flow su un oggetto fuori dal Canvas.");
-            return;
-        }
-
-        if (!Application.CanStreamedLevelBeLoaded(familiarizationScene))
-        {
-            ReportError("Aggiungi la scena " + familiarizationScene +
-                " alla Scene List e controlla il nome nel componente.");
-            return;
-        }
-
-        if (previewAvatar.umaData == null)
-        {
-            ReportError("Attendi che UMA abbia generato l'avatar.");
-            return;
-        }
-
-        xrManager = XRGeneralSettings.Instance != null
-            ? XRGeneralSettings.Instance.Manager : null;
-        if (xrManager == null)
-        {
-            ReportError("Configura OpenXR per Windows in XR Plug-in Management.");
+            ReportError("Attendi la generazione dell'avatar.");
             return;
         }
 
         try
         {
-            PartnerAppearanceStore.Save(previewAvatar.GetAvatarDefinitionString(false));
+            PartnerAppearanceStore.Save(
+                previewAvatar.GetAvatarDefinitionString(false));
         }
         catch (Exception exception)
         {
-            ReportError("Salvataggio non riuscito: " + exception.Message);
+            ReportError("Salvataggio non riuscito: " +
+                        exception.Message);
             return;
         }
 
-        Debug.Log("Aspetto dell'altro partecipante salvato in " +
-            PartnerAppearanceStore.SavePath, this);
+        partnerSaved = true;
+        status = null;
+
+        Debug.Log("[Offline] Avatar del partner salvato.");
+
+        customizationCanvas.SetActive(false);
+        selfAvatarSelectionCanvas.SetActive(true);
+    }
+
+    public void SelectSelfMale()
+    {
+        SelectSelfRace("Human Male 3.0");
+    }
+
+    public void SelectSelfFemale()
+    {
+        SelectSelfRace("Human Female 3.0");
+    }
+
+    private void SelectSelfRace(string race)
+    {
+        SelfAvatarSelection.SelectedRace = race;
+
+        Color selectedColor = new Color(0.35f, 0.65f, 0.95f);
+
+        maleButton.image.color =
+            race == "Human Male 3.0"
+            ? selectedColor : Color.white;
+
+        femaleButton.image.color =
+            race == "Human Female 3.0"
+            ? selectedColor : Color.white;
+
+        confirmButton.interactable = true;
+
+        Debug.Log("[Self Avatar] Selezionato: " + race);
+    }
+
+    // Connect the desktop confirmation button to this method.
+    //public void SaveAndPrepareVR()
+    //{
+    //    if (transitionRunning)
+    //    {
+    //        return;
+    //    }
+
+    //    if (previewAvatar == null || desktopCamera == null ||
+    //        customizationCanvas == null || waitingRigPrefab == null)
+    //    {
+    //        ReportError("Completa i quattro riferimenti in Offline Scene Flow.");
+    //        return;
+    //    }
+
+    //    if (customizationCanvas == gameObject ||
+    //        transform.IsChildOf(customizationCanvas.transform))
+    //    {
+    //        ReportError("Metti Offline Scene Flow su un oggetto fuori dal Canvas.");
+    //        return;
+    //    }
+
+    //    if (!Application.CanStreamedLevelBeLoaded(familiarizationScene))
+    //    {
+    //        ReportError("Aggiungi la scena " + familiarizationScene +
+    //            " alla Scene List e controlla il nome nel componente.");
+    //        return;
+    //    }
+
+    //    if (previewAvatar.umaData == null)
+    //    {
+    //        ReportError("Attendi che UMA abbia generato l'avatar.");
+    //        return;
+    //    }
+
+    //    xrManager = XRGeneralSettings.Instance != null
+    //        ? XRGeneralSettings.Instance.Manager : null;
+    //    if (xrManager == null)
+    //    {
+    //        ReportError("Configura OpenXR per Windows in XR Plug-in Management.");
+    //        return;
+    //    }
+
+    //    try
+    //    {
+    //        PartnerAppearanceStore.Save(previewAvatar.GetAvatarDefinitionString(false));
+    //    }
+    //    catch (Exception exception)
+    //    {
+    //        ReportError("Salvataggio non riuscito: " + exception.Message);
+    //        return;
+    //    }
+
+    //    Debug.Log("Aspetto dell'altro partecipante salvato in " +
+    //        PartnerAppearanceStore.SavePath, this);
+    //    transitionRunning = true;
+    //    status = "Configurazione salvata. Preparazione del visore...";
+    //    StartCoroutine(PrepareVR());
+    //}
+
+
+
+    public void SaveAndPrepareVR()
+    {
+        if (transitionRunning)
+            return;
+
+        if (!partnerSaved)
+        {
+            ReportError("Salva prima l'avatar del partner.");
+            return;
+        }
+
+        if (!SelfAvatarSelection.HasSelection)
+        {
+            ReportError("Seleziona il sesso del tuo avatar.");
+            return;
+        }
+
+        if (desktopCamera == null ||
+            customizationCanvas == null ||
+            selfAvatarSelectionCanvas == null ||
+            waitingRigPrefab == null)
+        {
+            ReportError("Completa i riferimenti nell'Inspector.");
+            return;
+        }
+
+        if (!Application.CanStreamedLevelBeLoaded(
+            familiarizationScene))
+        {
+            ReportError("Scena FamiliarizzazioneVR non disponibile.");
+            return;
+        }
+
+        xrManager = XRGeneralSettings.Instance != null
+            ? XRGeneralSettings.Instance.Manager : null;
+
+        if (xrManager == null)
+        {
+            ReportError("Configura OpenXR per Windows.");
+            return;
+        }
+
         transitionRunning = true;
-        status = "Configurazione salvata. Preparazione del visore...";
+
+        status = "Preparazione del visore...";
+
         StartCoroutine(PrepareVR());
     }
+
+
+
+
 
     private IEnumerator PrepareVR()
     {
@@ -183,6 +306,7 @@ public sealed class OfflineSceneFlow : MonoBehaviour
         xrManager.StartSubsystems();
         startedXR = true;
         customizationCanvas.SetActive(false);
+        selfAvatarSelectionCanvas.SetActive(false);
         desktopCamera.enabled = false;
 
         waitingRig = Instantiate(waitingRigPrefab, Vector3.zero, Quaternion.identity);
@@ -323,7 +447,8 @@ public sealed class OfflineSceneFlow : MonoBehaviour
 
         desktopCamera.stereoTargetEye = desktopStereoTarget;
         desktopCamera.enabled = desktopCameraWasEnabled;
-        customizationCanvas.SetActive(canvasWasActive);
+        customizationCanvas.SetActive(!partnerSaved);
+        selfAvatarSelectionCanvas.SetActive(partnerSaved);
         transitionRunning = false;
     }
 

@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using Meta.XR.Movement;
@@ -12,12 +11,17 @@ public class UMAMovementRetargeter : CharacterRetargeter
 {
     private DynamicCharacterAvatar umaAvatar;
     private Animator umaAnimator;
-    private Transform lastHips;
 
     private bool ready;
-    private bool rebuildRequested = true;
+    private bool rebuildRequested = false;
+    private bool raceSelectionCompleted;
+    private string targetRace;
     private bool rebuilding;
     private bool initializedOnce;
+
+    [Header("Experimental Retargeting")]
+    [Tooltip("Neutralizes Meta's HipsScale compensation. Enable only in validated UMA configurations.")]
+    [SerializeField] private bool overrideHipsScale = false;
 
     public override void Awake()
     {
@@ -27,40 +31,101 @@ public class UMAMovementRetargeter : CharacterRetargeter
         umaAnimator = GetComponent<Animator>();
 
         if (umaAvatar != null)
+        {
             umaAvatar.CharacterUpdated.AddListener(OnUMAUpdated);
+        }
     }
 
     public override void Start()
     {
-        // Non chiamiamo ancora base.Start():
-        // attendiamo che UMA abbia uno scheletro valido.
+        StartCoroutine(PrepareSelectedAvatar());
+    }
+
+    private IEnumerator PrepareSelectedAvatar()
+    {
+        if (umaAvatar == null)
+        {
+            Debug.LogError("[UMA Movement] Avatar mancante.");
+            yield break;
+        }
+
+        // Attendiamo la generazione iniziale di UMA.
+        while (GetHips() == null)
+        {
+            umaAnimator = GetComponent<Animator>();
+            yield return null;
+        }
+
+        targetRace = SelfAvatarSelection.SelectedRace;
+
+        // Fallback per i test diretti della scena.
+        if (string.IsNullOrEmpty(targetRace))
+        {
+            targetRace = umaAvatar.activeRace.name;
+        }
+
+        Debug.Log("[UMA Movement] Race richiesta: " + targetRace);
+
+        if (umaAvatar.activeRace.name == targetRace)
+        {
+            raceSelectionCompleted = true;
+            rebuildRequested = true;
+            yield break;
+        }
+
+        raceSelectionCompleted = false;
+
+        if (!umaAvatar.ChangeRace(targetRace))
+        {
+            Debug.LogError(
+                "[UMA Movement] Cambio Race fallito: " + targetRace);
+        }
     }
 
     private void OnUMAUpdated(UMAData data)
     {
-        ready = false;
+        if (initializedOnce || raceSelectionCompleted)
+            return;
+
+        if (string.IsNullOrEmpty(targetRace))
+            return;
+
+        if (umaAvatar.activeRace == null ||
+            umaAvatar.activeRace.name != targetRace)
+            return;
+
+        umaAnimator = GetComponent<Animator>();
+
+        raceSelectionCompleted = true;
         rebuildRequested = true;
+
+        Debug.Log(
+            "[UMA Movement] Avatar selezionato generato: " +
+            targetRace);
     }
 
     public override void Update()
     {
-        if (ready && GetHips() != lastHips)
+        if (raceSelectionCompleted &&
+            !initializedOnce &&
+            rebuildRequested &&
+            !rebuilding)
         {
-            ready = false;
-            rebuildRequested = true;
+            StartCoroutine(RebuildAfterUMA());
         }
 
-        if (rebuildRequested && !rebuilding)
-            StartCoroutine(RebuildAfterUMA());
-
         if (ready)
+        {
             base.Update();
+        }
     }
 
     public override void LateUpdate()
     {
-        if (ready)
-            base.LateUpdate();
+        if (!ready)
+            return;
+
+        base.LateUpdate();
     }
 
     private Transform GetHips()
@@ -79,25 +144,40 @@ public class UMAMovementRetargeter : CharacterRetargeter
         rebuilding = true;
         rebuildRequested = false;
 
-        // Lasciamo completare le operazioni UMA del frame.
         yield return new WaitForEndOfFrame();
 
         while (GetHips() == null)
             yield return null;
 
-        if (initializedOnce)
-            Dispose();
-
         if (RebuildJointPairs())
         {
-            // Ricrea il TransformAccessArray e il retargeter.
+            // Inizializzazione del retargeter di Meta.
             base.Start();
 
-            lastHips = GetHips();
+            if (!SkeletonRetargeter.IsInitialized)
+            {
+                Debug.LogError(
+                    "[UMA Movement] Inizializzazione fallita.");
+
+                ready = false;
+                rebuilding = false;
+                yield break;
+            }
+
+            Vector3 originalHipsScale = SkeletonRetargeter.HipsScale;
+            if (overrideHipsScale)
+                SkeletonRetargeter.HipsScale = Vector3.one;
+
+            Debug.Log(
+                $"[UMA Scale] Original: {originalHipsScale:F4}, " +
+                $"Applied: {SkeletonRetargeter.HipsScale:F4}, " +
+                $"Override: {overrideHipsScale}");
+
             initializedOnce = true;
             ready = true;
 
-            Debug.Log("[UMA Movement] Retargeter reinizializzato.");
+            Debug.Log(
+                "[UMA Movement] Retargeter inizializzato.");
         }
         else
         {
@@ -115,7 +195,11 @@ public class UMAMovementRetargeter : CharacterRetargeter
 
         try
         {
-            MSDKUtility.CreateOrUpdateHandle(Config, out handle);
+            if (!MSDKUtility.CreateOrUpdateHandle(Config, out handle))
+            {
+                Debug.LogError("[UMA Movement] Impossibile creare il mapping dal JSON.");
+                return false;
+            }
 
             MSDKUtility.GetSkeletonInfo(
                 handle,
@@ -163,11 +247,21 @@ public class UMAMovementRetargeter : CharacterRetargeter
             {
                 int parent = parentIndices[i];
 
+                if (parent != MSDKUtility.INVALID_JOINT_INDEX &&
+                    (parent < 0 || parent >= pairs.Length))
+                {
+                    Debug.LogError($"[UMA Movement] Parent index non valido: {parent}");
+                    return false;
+                }
+
                 pairs[i].ParentJoint =
                     parent != MSDKUtility.INVALID_JOINT_INDEX
                     ? pairs[parent].Joint
                     : null;
             }
+
+            if (!ValidateJointMapping(pairs))
+                return false;
 
             _jointPairs = pairs;
             return true;
@@ -203,7 +297,57 @@ public class UMAMovementRetargeter : CharacterRetargeter
                 queue.Enqueue(child);
         }
 
+        if (partialMatch != null)
+        {
+            Debug.LogWarning(
+                $"[UMA Mapping] Corrispondenza parziale: " +
+                $"{name} -> {partialMatch.name}");
+        }
+
         return partialMatch;
+    }
+
+    private bool ValidateJointMapping(JointPair[] pairs)
+    {
+        var mappedBones = new HashSet<Transform>();
+
+        int duplicates = 0;
+        int parentMismatches = 0;
+
+        foreach (var pair in pairs)
+        {
+            Transform bone = pair.Joint;
+            Transform parent = pair.ParentJoint;
+
+            if (bone == null)
+                continue;
+
+            if (!mappedBones.Add(bone))
+            {
+                duplicates++;
+
+                Debug.LogWarning(
+                    $"[UMA Mapping] Osso duplicato: {bone.name}");
+            }
+
+            if (parent != null &&
+                (bone == parent || !bone.IsChildOf(parent)))
+            {
+                parentMismatches++;
+
+                Debug.LogWarning(
+                    $"[UMA Mapping] Gerarchia errata: " +
+                    $"{bone.name} - Parent atteso: {parent.name}");
+            }
+        }
+
+        Debug.Log(
+            $"[UMA Mapping] Joint totali: {pairs.Length}, " +
+            $"Ossa uniche: {mappedBones.Count}, " +
+            $"Duplicati: {duplicates}, " +
+            $"Errori gerarchia: {parentMismatches}");
+
+        return duplicates == 0 && parentMismatches == 0;
     }
 
     public override void OnDestroy()

@@ -19,6 +19,16 @@ namespace UMA
         private Transform mainCameraTransform;
         private bool constructing = false;
 
+        private readonly Dictionary<string, string> initialAvatarStates = new Dictionary<string, string>();
+
+        private readonly Dictionary<string, Stack<string>> undoHistory = new Dictionary<string, Stack<string>>();
+
+        private bool restoringAppearance = false;
+
+        private string activeDNAEdit = null;
+
+
+
         [Header("UMA")]
         public DynamicCharacterAvatar avatar;
         public bool showConsole = false;
@@ -117,11 +127,26 @@ namespace UMA
         private UMAMeshCombiner _timingOriginalCombiner;
         private GameObject _timingCreatedCombinerObject;
 
+        //private void Start()
+        //{
+        //    mainCameraTransform = Camera.main != null ? Camera.main.transform : null;
+        //    Application.logMessageReceived += HandleLog;
+        //    // Defer initial ShowInfo slightly to avoid race on resume/start
+        //    StartCoroutine(InitialShowInfo());
+        //}
+
         private void Start()
         {
-            mainCameraTransform = Camera.main != null ? Camera.main.transform : null;
+            mainCameraTransform = Camera.main != null
+                ? Camera.main.transform : null;
+
             Application.logMessageReceived += HandleLog;
-            // Defer initial ShowInfo slightly to avoid race on resume/start
+
+            if (avatar != null)
+            {
+                avatar.CharacterUpdated.AddListener(OnAvatarUpdated);
+            }
+
             StartCoroutine(InitialShowInfo());
         }
 
@@ -134,6 +159,12 @@ namespace UMA
         private void OnDisable()
         {
             Application.logMessageReceived -= HandleLog;
+
+            if (avatar != null)
+            {
+                avatar.CharacterUpdated.RemoveListener(OnAvatarUpdated);
+            }
+
             CancelPendingDnaRestore();
             if (_timingCoroutine != null)
             {
@@ -167,6 +198,14 @@ namespace UMA
             }
         }
 
+        private void OnAvatarUpdated(UMAData data)
+        {
+            if (!restoringAppearance)
+            {
+                SaveInitialAvatarState();
+            }
+        }
+
         void HandleLog(string logString, string stackTrace, LogType type)
         {
             ConsoleLog.Add(logString);
@@ -175,43 +214,102 @@ namespace UMA
 
         #region EventHandlers
 
+        //public void RandomizeAvatar()
+        //{
+        //    if (Randomizer != null)
+        //    {
+        //        Randomizer.RandomizeAll(true,false);
+        //    }
+        //}
+
+
         public void RandomizeAvatar()
         {
             if (Randomizer != null)
             {
-                Randomizer.RandomizeAll(true,false);
+                SaveUndoState();
+                Randomizer.RandomizeAll(true, false);
             }
         }
+
+        //public void SetColor(string ColorName, OverlayColorData color)
+        //{
+        //    OverlayColorData newColor = color.Clone();
+        //    if (avatar != null)
+        //        avatar.SetRawColor(ColorName, newColor, true);
+        //}
 
         public void SetColor(string ColorName, OverlayColorData color)
         {
             OverlayColorData newColor = color.Clone();
+
             if (avatar != null)
+            {
+                SaveUndoState();
                 avatar.SetRawColor(ColorName, newColor, true);
+            }
         }
+
+        //public void SetDNA(string DNAName, float value)
+        //{
+        //    if (!constructing && avatar != null)
+        //    {
+        //        avatar.SetDNA(DNAName, value, false);
+        //        avatar.ForceUpdate(true, true, true);
+        //    }
+        //}
 
         public void SetDNA(string DNAName, float value)
         {
             if (!constructing && avatar != null)
             {
                 avatar.SetDNA(DNAName, value, false);
-                avatar.ForceUpdate(true, true, true);
+
+                if (DNAName == "ElfEars")
+                {
+                    avatar.BuildCharacter(true);
+                }
+                else
+                {
+                    avatar.ForceUpdate(true, true, true);
+                }
             }
         }
+
+        //public void SetItem(UMAWardrobeRecipe item)
+        //{
+        //    if (avatar != null)
+        //    {
+        //        avatar.SetSlot(item);
+        //        avatar.BuildCharacter(true);
+        //    }
+        //}
+
 
         public void SetItem(UMAWardrobeRecipe item)
         {
             if (avatar != null)
             {
+                SaveUndoState();
                 avatar.SetSlot(item);
                 avatar.BuildCharacter(true);
             }
         }
 
+        //public void ClearItem(string category)
+        //{
+        //    if (avatar != null)
+        //    {
+        //        avatar.ClearSlot(category);
+        //        avatar.BuildCharacter(true);
+        //    }
+        //}
+
         public void ClearItem(string category)
         {
             if (avatar != null)
             {
+                SaveUndoState();
                 avatar.ClearSlot(category);
                 avatar.BuildCharacter(true);
             }
@@ -442,7 +540,17 @@ namespace UMA
         {
             constructing = true;
             List<string> sortedDNA = new List<string>();
-            sortedDNA.AddRange(DNA);
+
+            var availableDNA = avatar.GetDNA();
+
+            foreach (string dna in DNA)
+            {
+                if (availableDNA.ContainsKey(dna))
+                {
+                    sortedDNA.Add(dna);
+                }
+            }
+
             sortedDNA.Sort();
 
             List<string> miscDNA = new List<string>();
@@ -551,6 +659,7 @@ namespace UMA
         private void ShowInfoImmediate()
         {
             DeactivateButtons();
+            currentButton = null;
             CleanContainer(DNAContainer);
 
             if (avatar == null)
@@ -714,6 +823,7 @@ namespace UMA
         public void OnFaceClick()
         {
             DeactivateButtons();
+            currentButton = FaceButton;
             if (FacePos != null)
             {
                 StartLerp(FacePos, FaceBoneName, FaceBoneOffset);
@@ -725,6 +835,7 @@ namespace UMA
         public void OnLegsClick()
         {
             DeactivateButtons();
+            currentButton = LegsButton;
             if (LegsPos != null)
             {
                 StartLerp(LegsPos, LegsBoneName, LegsBoneOffset);
@@ -735,6 +846,7 @@ namespace UMA
         public void OnBodyClick()
         {
             DeactivateButtons();
+            currentButton = BodyButton;
             if (BodyPos != null)
             {
                 StartLerp(BodyPos, "", 0.0f);
@@ -745,6 +857,7 @@ namespace UMA
         public void OnHairClick()
         {
             DeactivateButtons();
+            currentButton = HairButton;
             if (FacePos != null)
             {
                 StartLerp(FacePos, FaceBoneName, FaceBoneOffset);
@@ -893,6 +1006,163 @@ namespace UMA
             pendingDnaRestoreAvatar = null;
             pendingDnaRestoreRaceName = null;
         }
+
+
+        private void SaveInitialAvatarState()
+        {
+            if (avatar == null || avatar.activeRace == null)
+                return;
+
+            string race = avatar.activeRace.name;
+
+            if (string.IsNullOrEmpty(race) ||
+                avatar.GetDNA().Count == 0)
+                return;
+
+            if (!initialAvatarStates.ContainsKey(race))
+            {
+                initialAvatarStates[race] =
+                    avatar.GetAvatarDefinitionString(false, false);
+
+                undoHistory[race] = new Stack<string>();
+
+                Debug.Log("Initial avatar state saved: " + race);
+            }
+        }
+
+
+        public void ResetAvatar()
+        {
+            if (avatar == null || avatar.activeRace == null)
+                return;
+
+            string race = avatar.activeRace.name;
+
+            if (!initialAvatarStates.TryGetValue(race, out string initialState))
+                return;
+
+            restoringAppearance = true;
+
+            try
+            {
+                CancelPendingDnaRestore();
+
+                avatar.LoadAvatarDefinition(initialState);
+                avatar.BuildCharacter(true);
+
+                raceDnaSnapshots.Remove(race);
+                undoHistory[race].Clear();
+
+                Debug.Log("Avatar reset: " + race);
+            }
+            finally
+            {
+                restoringAppearance = false;
+            }
+
+            ShowInfo();
+        }
+
+
+        public void Undo()
+        {
+            if (avatar == null || avatar.activeRace == null)
+                return;
+
+            string race = avatar.activeRace.name;
+
+            if (!undoHistory.TryGetValue(race, out var history) ||
+                history.Count == 0)
+                return;
+
+            restoringAppearance = true;
+
+            try
+            {
+                CancelPendingDnaRestore();
+
+                string previousState = history.Pop();
+
+                avatar.LoadAvatarDefinition(previousState);
+                avatar.BuildCharacter(true);
+
+                raceDnaSnapshots.Remove(race);
+            }
+            finally
+            {
+                restoringAppearance = false;
+            }
+
+            RefreshCurrentPanel();
+        }
+
+        private void RefreshCurrentPanel()
+        {
+            if (currentButton == FaceButton)
+            {
+                OnFaceClick();
+            }
+            else if (currentButton == HairButton)
+            {
+                OnHairClick();
+            }
+            else if (currentButton == BodyButton)
+            {
+                OnBodyClick();
+            }
+            else if (currentButton == LegsButton)
+            {
+                OnLegsClick();
+            }
+            else
+            {
+                ShowInfo();
+            }
+        }
+
+
+        private void SaveUndoState()
+        {
+            if (avatar == null || avatar.activeRace == null ||
+                constructing || restoringAppearance)
+                return;
+
+            string race = avatar.activeRace.name;
+
+            if (!undoHistory.ContainsKey(race))
+                undoHistory[race] = new Stack<string>();
+
+            string currentState =
+                avatar.GetAvatarDefinitionString(false, false);
+
+            Stack<string> history = undoHistory[race];
+
+            if (history.Count == 0 || history.Peek() != currentState)
+            {
+                history.Push(currentState);
+            }
+        }
+
+
+        public void BeginDNAEdit(string dnaName)
+        {
+            if (constructing || restoringAppearance)
+                return;
+
+            if (activeDNAEdit == dnaName)
+                return;
+
+            SaveUndoState();
+
+            activeDNAEdit = dnaName;
+        }
+
+        public void EndDNAEdit()
+        {
+            activeDNAEdit = null;
+        }
+
+
 
         public void OnBackClick()
         {
