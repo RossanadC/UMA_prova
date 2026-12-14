@@ -60,8 +60,8 @@ MonoBehaviour:
           m_RotationOrder: 4
         minMapping: -1
         maxMapping: 1
-        enabled: 1
-        expanded: 0
+        enabled: 0
+        expanded: 1
         selected: 0
         showHelp: 0
         EffectName: 'UMA.Effect_BoneScale: RightArmAdjust'
