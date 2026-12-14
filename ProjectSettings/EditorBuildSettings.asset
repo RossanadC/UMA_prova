@@ -18,7 +18,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Scenes_pipeline/OfflineScene.unity
     guid: 7d36fcb3752d0e3439c68bb144d35813
   - enabled: 1
-    path: Assets/Scenes/FamiliarizzazioneVR.unity
+    path: Assets/Scenes/Scenes_pipeline/FamiliarizzazioneVR.unity
     guid: a2224258b9550cc418857905400340da
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

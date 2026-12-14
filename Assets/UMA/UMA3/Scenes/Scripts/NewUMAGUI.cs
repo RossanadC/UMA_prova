@@ -1066,6 +1066,7 @@ namespace UMA
 
         public void Undo()
         {
+
             if (avatar == null || avatar.activeRace == null)
                 return;
 
