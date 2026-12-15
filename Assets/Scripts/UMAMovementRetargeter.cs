@@ -23,6 +23,9 @@ public class UMAMovementRetargeter : CharacterRetargeter
     [Tooltip("Neutralizes Meta's HipsScale compensation. Enable only in validated UMA configurations.")]
     [SerializeField] private bool overrideHipsScale = false;
 
+    [Header("Multiplayer Retargeting")]
+    [SerializeField] private bool compensateParentTransform = false;
+
     public override void Awake()
     {
         base.Awake();
@@ -120,12 +123,43 @@ public class UMAMovementRetargeter : CharacterRetargeter
         }
     }
 
+    private void CompensateRootTransform()
+    {
+        Transform playerRoot = transform.parent;
+
+        if (playerRoot == null)
+            return;
+
+        int rootIndex = SkeletonRetargeter.RootJointIndex;
+        Transform rootBone = _jointPairs[rootIndex].Joint;
+
+        if (rootBone == null)
+            return;
+
+        Vector3 correctedPosition =
+            playerRoot.InverseTransformPoint(rootBone.position);
+
+        Quaternion correctedRotation =
+            Quaternion.Inverse(playerRoot.rotation) *
+            rootBone.rotation;
+
+        rootBone.SetPositionAndRotation(
+            correctedPosition,
+            correctedRotation);
+    }
+
     public override void LateUpdate()
     {
         if (!ready)
             return;
 
         base.LateUpdate();
+
+        if (compensateParentTransform &&
+            SkeletonRetargeter.AppliedPose)
+        {
+            CompensateRootTransform();
+        }
     }
 
     private Transform GetHips()
@@ -172,6 +206,17 @@ public class UMAMovementRetargeter : CharacterRetargeter
                 $"[UMA Scale] Original: {originalHipsScale:F4}, " +
                 $"Applied: {SkeletonRetargeter.HipsScale:F4}, " +
                 $"Override: {overrideHipsScale}");
+
+            int rootIndex = SkeletonRetargeter.RootJointIndex;
+
+            Transform mappedRoot = _jointPairs[rootIndex].Joint;
+
+            Debug.Log(
+                $"[UMA ROOT CHECK] Index: {rootIndex}, " +
+                $"Bone: {mappedRoot.name}, " +
+                $"Parent: {mappedRoot.parent.name}");
+
+
 
             initializedOnce = true;
             ready = true;
