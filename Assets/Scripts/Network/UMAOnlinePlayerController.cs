@@ -1,6 +1,7 @@
 
 using UnityEngine;
 using Mirror;
+using Meta.XR.Movement.Retargeting;
 
 public class UMAOnlinePlayerController : NetworkBehaviour
 {
@@ -11,40 +12,68 @@ public class UMAOnlinePlayerController : NetworkBehaviour
     [SerializeField] private GameObject cameraRig;
 
     [Header("Local Tracking Components")]
-    [SerializeField] private MonoBehaviour metaSourceDataProvider;
+    [SerializeField] private MetaSourceDataProvider metaSourceDataProvider;
     [SerializeField] private MonoBehaviour movementRetargeter;
     [SerializeField] private MonoBehaviour faceTrackingDriver;
+
+    [Header("Source Selector")]
+    [SerializeField] private UMASourceDataSelector sourceSelector;
 
     public override void OnStartClient()
     {
         base.OnStartClient();
 
         Debug.Log($"[UMA Online] Avatar generato - NetID: {netId}");
+
+        if (!isLocalPlayer)
+        {
+            ConfigureRemoteAvatar();
+        }
     }
 
     public override void OnStartLocalPlayer()
     {
         base.OnStartLocalPlayer();
 
-        Debug.Log($"[UMA Online] Questo è il mio avatar - NetID: {netId}");
-
-        EnableLocalTracking();
+        ConfigureLocalAvatar();
     }
 
-    private void EnableLocalTracking()
+    private void ConfigureLocalAvatar()
     {
-        if (cameraRig != null)
-            cameraRig.SetActive(true);
+        sourceSelector.SetRemoteMode(false);
 
-        if (metaSourceDataProvider != null)
-            metaSourceDataProvider.enabled = true;
+#if UNITY_EDITOR
+        if (ParrelSync.ClonesManager.IsClone())
+        {
+            cameraRig.SetActive(false);
+            metaSourceDataProvider.enabled = false;
+            movementRetargeter.enabled = false;
+            faceTrackingDriver.enabled = false;
 
-        if (movementRetargeter != null)
-            movementRetargeter.enabled = true;
+            Debug.Log("[UMA Online] Avatar locale desktop - XR disabilitato.");
+            return;
+        }
+#endif
 
-        if (faceTrackingDriver != null)
-            faceTrackingDriver.enabled = true;
+        cameraRig.SetActive(true);
+        metaSourceDataProvider.enabled = true;
+        movementRetargeter.enabled = true;
+        faceTrackingDriver.enabled = true;
 
-        Debug.Log($"[UMA Online] Tracking locale attivato - NetID: {netId}");
+        Debug.Log($"[UMA Online] Avatar locale - NetID: {netId}");
+    }
+
+    private void ConfigureRemoteAvatar()
+    {
+        sourceSelector.SetRemoteMode(true);
+
+        cameraRig.SetActive(false);
+        metaSourceDataProvider.enabled = false;
+        faceTrackingDriver.enabled = false;
+
+        // Lo attiveremo quando arriveranno i dati dalla rete.
+        movementRetargeter.enabled = false;
+
+        Debug.Log($"[UMA Online] Avatar remoto - NetID: {netId}");
     }
 }

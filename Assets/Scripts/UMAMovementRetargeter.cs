@@ -59,7 +59,16 @@ public class UMAMovementRetargeter : CharacterRetargeter
             yield return null;
         }
 
-        targetRace = SelfAvatarSelection.SelectedRace;
+        var onlinePlayer = GetComponentInParent<UMAOnlinePlayerController>();
+
+        if (onlinePlayer != null && !onlinePlayer.isLocalPlayer)
+        {
+            targetRace = umaAvatar.activeRace.name;
+        }
+        else
+        {
+            targetRace = SelfAvatarSelection.SelectedRace;
+        }
 
         // Fallback per i test diretti della scena.
         if (string.IsNullOrEmpty(targetRace))
