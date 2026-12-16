@@ -26,6 +26,8 @@ public class UMAMovementRetargeter : CharacterRetargeter
     [Header("Multiplayer Retargeting")]
     [SerializeField] private bool compensateParentTransform = false;
 
+    [SerializeField] private bool loadSavedPartnerForTesting = false;
+
     public override void Awake()
     {
         base.Awake();
@@ -61,14 +63,53 @@ public class UMAMovementRetargeter : CharacterRetargeter
 
         var onlinePlayer = GetComponentInParent<UMAOnlinePlayerController>();
 
+
         if (onlinePlayer != null && !onlinePlayer.isLocalPlayer)
         {
+            string definition = PartnerAppearanceStore.CurrentDefinition;
+
+            // Recupero da disco consentito soltanto per i test.
+            if (string.IsNullOrEmpty(definition) &&
+                loadSavedPartnerForTesting)
+            {
+                if (PartnerAppearanceStore.TryLoadSaved(out string error))
+                {
+                    definition = PartnerAppearanceStore.CurrentDefinition;
+                }
+                else
+                {
+                    Debug.LogWarning("[UMA Partner] " + error);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(definition))
+            {
+                raceSelectionCompleted = false;
+                rebuildRequested = false;
+
+                umaAvatar.LoadAvatarDefinition(definition);
+
+                targetRace = umaAvatar.activeRace.name;
+
+                Debug.Log(
+                    "[UMA Partner] Personalizzazione caricata. Race: " +
+                    targetRace);
+
+                umaAvatar.BuildCharacter(false);
+
+                yield break;
+            }
+
+            Debug.LogWarning(
+                "[UMA Partner] Nessuna personalizzazione disponibile.");
+
             targetRace = umaAvatar.activeRace.name;
         }
         else
         {
             targetRace = SelfAvatarSelection.SelectedRace;
         }
+
 
         // Fallback per i test diretti della scena.
         if (string.IsNullOrEmpty(targetRace))
