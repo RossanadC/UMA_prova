@@ -48,6 +48,9 @@ public sealed class UMAFaceTrackingDriver : MonoBehaviour
     private readonly HashSet<string> missingEnums = new HashSet<string>();
     private float nextLog;
     private float nextBrowLog;
+    private readonly Dictionary<string, float> latestExpressions = new Dictionary<string, float>();
+    public IReadOnlyDictionary<string, float> LatestExpressions =>
+        latestExpressions;
 
     private void Awake()
     {
@@ -78,13 +81,30 @@ public sealed class UMAFaceTrackingDriver : MonoBehaviour
 
     private float Weight(string name) => Read(name, out float value) ? value : 0f;
 
+
     private void Set(string umaChannel, float value, bool hasSignal)
     {
         if (hasSignal)
-            expressionPlayer.SetExpression(umaChannel, Mathf.Clamp01(value), ExpressionSource.Manual);
+        {
+            float clampedValue = Mathf.Clamp01(value);
+
+            latestExpressions[umaChannel] = clampedValue;
+
+            expressionPlayer.SetExpression(
+                umaChannel,
+                clampedValue,
+                ExpressionSource.Manual);
+        }
         else
-            expressionPlayer.ResetExpression(umaChannel, ExpressionSource.Manual);
+        {
+            latestExpressions[umaChannel] = -1f;
+
+            expressionPlayer.ResetExpression(
+                umaChannel,
+                ExpressionSource.Manual);
+        }
     }
+
 
     private void Positive(string channel, string source, float maximum)
     {
@@ -265,12 +285,22 @@ public sealed class UMAFaceTrackingDriver : MonoBehaviour
             - stretch * (0.5f - subtleNegativeUMA), l || r || sL || sR);
     }
 
+
     private void Reset(params string[] channels)
     {
-        if (expressionPlayer == null) return;
         foreach (string channel in channels)
-            expressionPlayer.ResetExpression(channel, ExpressionSource.Manual);
+        {
+            latestExpressions[channel] = -1f;
+
+            if (expressionPlayer != null)
+            {
+                expressionPlayer.ResetExpression(
+                    channel,
+                    ExpressionSource.Manual);
+            }
+        }
     }
+
 
     private void OnDisable()
     {
